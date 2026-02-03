@@ -143,20 +143,25 @@ func getContentText(content interface{}) (string, error) {
 	}
 	parts, ok := content.([]interface{})
 	if !ok {
-		return "", nil
+		return "", fmt.Errorf("invalid content type: expected string or array, got %T", content)
 	}
 	var text string
 	for _, part := range parts {
 		p, ok := part.(map[string]interface{})
 		if !ok {
-			continue
+			return "", fmt.Errorf("invalid content part: expected object, got %T", part)
 		}
 		partType, _ := p["type"].(string)
+		if partType == "" {
+			return "", fmt.Errorf("content part missing required 'type' field")
+		}
 		if partType != "text" {
 			return "", fmt.Errorf("unsupported content type: %s", partType)
 		}
 		if t, ok := p["text"].(string); ok {
 			text += t
+		} else {
+			return "", fmt.Errorf("text content part missing required 'text' field")
 		}
 	}
 	return text, nil
