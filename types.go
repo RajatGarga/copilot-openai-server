@@ -1,6 +1,9 @@
 package main
 
-import "time"
+import (
+	"fmt"
+	"time"
+)
 
 // OpenAI API Request/Response Types
 
@@ -23,11 +26,11 @@ type ChatCompletionRequest struct {
 
 // Message represents a chat message
 type Message struct {
-	Role       string     `json:"role,omitempty"`
-	Content    string     `json:"content,omitempty"`
-	Name       string     `json:"name,omitempty"`
-	ToolCalls  []ToolCall `json:"tool_calls,omitempty"`
-	ToolCallID string     `json:"tool_call_id,omitempty"`
+	Role       string      `json:"role,omitempty"`
+	Content    interface{} `json:"content,omitempty"`
+	Name       string      `json:"name,omitempty"`
+	ToolCalls  []ToolCall  `json:"tool_calls,omitempty"`
+	ToolCallID string      `json:"tool_call_id,omitempty"`
 }
 
 // Tool represents a tool definition
@@ -128,4 +131,33 @@ func currentTimestamp() int64 {
 // Helper to create a string pointer
 func strPtr(s string) *string {
 	return &s
+}
+
+// getContentText extracts text from a message content field (string or array of content parts)
+func getContentText(content interface{}) (string, error) {
+	if content == nil {
+		return "", nil
+	}
+	if str, ok := content.(string); ok {
+		return str, nil
+	}
+	parts, ok := content.([]interface{})
+	if !ok {
+		return "", nil
+	}
+	var text string
+	for _, part := range parts {
+		p, ok := part.(map[string]interface{})
+		if !ok {
+			continue
+		}
+		partType, _ := p["type"].(string)
+		if partType != "text" {
+			return "", fmt.Errorf("unsupported content type: %s", partType)
+		}
+		if t, ok := p["text"].(string); ok {
+			text += t
+		}
+	}
+	return text, nil
 }

@@ -94,12 +94,21 @@ func (s *Server) HandleChatCompletions(w http.ResponseWriter, r *http.Request) {
 	var systemMessageParts []string
 	for _, msg := range req.Messages {
 		if msg.Role == "system" || msg.Role == "developer" {
-			systemMessageParts = append(systemMessageParts, msg.Content)
+			content, err := getContentText(msg.Content)
+			if err != nil {
+				writeError(w, http.StatusBadRequest, err.Error(), "invalid_request_error")
+				return
+			}
+			systemMessageParts = append(systemMessageParts, content)
 		}
 	}
 
 	// Build the prompt from messages (excluding system messages which are handled separately)
-	prompt := buildPrompt(req.Messages)
+	prompt, err := buildPrompt(req.Messages)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error(), "invalid_request_error")
+		return
+	}
 
 	// Convert OpenAI tools to Copilot tools (definitions only, no handlers)
 	var copilotTools []copilot.Tool
@@ -418,31 +427,35 @@ func (s *Server) handleStreamingResponse(w http.ResponseWriter, session *copilot
 }
 
 // buildPrompt converts OpenAI messages to a single prompt string
-func buildPrompt(messages []Message) string {
+func buildPrompt(messages []Message) (string, error) {
 	var parts []string
 
 	for _, msg := range messages {
+		content, err := getContentText(msg.Content)
+		if err != nil {
+			return "", err
+		}
 		switch msg.Role {
 
 		case "system", "developer":
 			// System/developer messages are handled via SessionConfig.SystemMessage
 			continue
 		case "user":
-			parts = append(parts, fmt.Sprintf("[User]: %s", msg.Content))
+			parts = append(parts, fmt.Sprintf("[User]: %s", content))
 		case "assistant":
-			if msg.Content != "" {
-				parts = append(parts, fmt.Sprintf("[Assistant]: %s", msg.Content))
+			if content != "" {
+				parts = append(parts, fmt.Sprintf("[Assistant]: %s", content))
 			}
 			// Handle previous tool calls
 			for _, tc := range msg.ToolCalls {
 				parts = append(parts, fmt.Sprintf("[Assistant called tool %s with args: %s]", tc.Function.Name, tc.Function.Arguments))
 			}
 		case "tool":
-			parts = append(parts, fmt.Sprintf("[Tool result for %s]: %s", msg.ToolCallID, msg.Content))
+			parts = append(parts, fmt.Sprintf("[Tool result for %s]: %s", msg.ToolCallID, content))
 		}
 	}
 
-	return strings.Join(parts, "\n\n")
+	return strings.Join(parts, "\n\n"), nil
 }
 
 // writeJSON writes a JSON response
