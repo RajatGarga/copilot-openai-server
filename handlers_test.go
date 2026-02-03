@@ -57,7 +57,10 @@ func TestBuildPrompt(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := buildPrompt(tt.messages)
+			got, err := buildPrompt(tt.messages)
+			if err != nil {
+				t.Fatalf("buildPrompt() unexpected error: %v", err)
+			}
 
 			for _, want := range tt.wants {
 				if !strings.Contains(got, want) {
