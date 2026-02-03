@@ -133,7 +133,8 @@ func strPtr(s string) *string {
 	return &s
 }
 
-// getContentText extracts text from a message content field (string or array of content parts)
+// getContentText extracts text from a message content field (string or array of content parts).
+// Returns an error for malformed or unsupported content.
 func getContentText(content interface{}) (string, error) {
 	if content == nil {
 		return "", nil
